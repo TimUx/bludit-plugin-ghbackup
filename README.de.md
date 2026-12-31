@@ -115,7 +115,17 @@ curl --fail --silent --show-error \
   "https://example.com/?ghbackup_scheduler=1"
 ```
 
-Der Endpunkt liefert JSON und einen passenden HTTP-Statuscode zurück.
+Der Endpunkt liefert JSON und einen passenden HTTP-Statuscode zurück:
+
+| Status | `ok` | `backup` | Bedeutung |
+|---|---|---|---|
+| 200 | `true` | `true` | Backup erfolgreich |
+| 200 | `true` | `false` | Nichts zu tun: noch nicht fällig oder ein Backup läuft bereits |
+| 401 | `false` | – | Scheduler-Token fehlt oder ist falsch |
+| 500 | `false` | `false` | Backup fehlgeschlagen, Details in `status` |
+| 503 | `false` | – | Scheduler deaktiviert oder GitHub-Konfiguration unvollständig |
+
+Fällig ist ein Backup hier schon nach 90 % des Intervalls, damit Schwankungen beim Start geplanter Läufe nicht dazu führen, dass jeder zweite Lauf ausfällt.
 
 Er kann unter anderem verwendet werden mit:
 
@@ -161,6 +171,8 @@ Das bedeutet:
 - eine exakte Uhrzeit kann ohne externen Trigger nicht garantiert werden.
 
 Bei Websites mit wenig oder keinem Traffic empfiehlt sich GitHub Actions oder ein externer HTTP-Monitor.
+
+Schlägt ein so ausgelöstes Backup fehl, wartet das Plugin eine Stunde bis zum nächsten Versuch.
 
 ## Sicherheit
 

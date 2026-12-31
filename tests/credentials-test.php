@@ -85,7 +85,9 @@ foreach (['ghbackup', 'my-backup'] as $directory) {
 
     $plugin = new pluginGhbackup($directory);
     $collect = new ReflectionMethod($plugin, 'collectFiles');
-    $collect->setAccessible(true);
+    if (PHP_VERSION_ID < 80100) {
+        $collect->setAccessible(true);
+    }
 
     $paths = [];
     foreach ($collect->invoke($plugin) as $file) {

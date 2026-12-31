@@ -11,6 +11,7 @@ class pluginGhbackup extends Plugin
     private const API_VERSION = '2022-11-28';
     private const USER_AGENT = 'Bludit-GitHub-Backup/0.2.2';
     private const MAX_FILE_BYTES = 52428800; // 50 MiB
+    private const RETRY_DELAY = 3600; // Seconds between failed visitor-triggered attempts
 
     public function init()
     {
@@ -127,12 +128,12 @@ class pluginGhbackup extends Plugin
 
     public function post()
     {
-        $oldToken = $this->getValue('token');
-        parent::post();
-
-        if (trim((string)($_POST['token'] ?? '')) === '' && $oldToken !== '') {
-            $this->setValue('token', $oldToken);
+        // The form never shows the saved token. An empty field means "keep it",
+        // so it must not reach parent::post(), which would overwrite the token.
+        if (trim((string)($_POST['token'] ?? '')) === '') {
+            unset($_POST['token']);
         }
+        $saved = parent::post();
 
         if (empty($_POST['testConnection']) && empty($_POST['runBackup'])) {
             try {
@@ -149,6 +150,8 @@ class pluginGhbackup extends Plugin
         if (!empty($_POST['runBackup'])) {
             $this->runBackup();
         }
+
+        return $saved;
     }
 
     /**
@@ -190,7 +193,8 @@ class pluginGhbackup extends Plugin
             $this->sendSchedulerResponse(503, ['ok' => false, 'error' => 'HTTP scheduler is not enabled or GitHub settings are incomplete']); return true;
         }
         $result = $this->runScheduledBackup((int)$this->getValue('actionsInterval'), true);
-        $this->sendSchedulerResponse($result ? 200 : 500, ['ok' => $result === true, 'backup' => $result === true, 'timestamp' => date('c'), 'lastBackup' => (int)$this->getValue('lastBackup'), 'status' => $this->getStatus()]);
+        // null means there was nothing to do, which is not an error for the caller.
+        $this->sendSchedulerResponse($result === false ? 500 : 200, ['ok' => $result !== false, 'backup' => $result === true, 'timestamp' => date('c'), 'lastBackup' => (int)$this->getValue('lastBackup'), 'status' => $this->getStatus()]);
         return true;
     }
 
@@ -204,36 +208,59 @@ class pluginGhbackup extends Plugin
         echo json_encode($payload, JSON_UNESCAPED_SLASHES);
         exit;
     }
-    private function runScheduledBackup($interval = null, $enabled = false)
+
+    /**
+     * Returns true after a successful backup, false after a failed one and null
+     * if there was nothing to do (not due, disabled or already running).
+     *
+     * $external is true for the HTTP scheduler, which sets the pace itself.
+     */
+    private function runScheduledBackup($interval = null, $external = false)
     {
-        if ((!$enabled && !$this->getValue('autoEnabled')) || !$this->isConfigured()) {
-            return false;
+        if ((!$external && !$this->getValue('autoEnabled')) || !$this->isConfigured()) {
+            return null;
         }
 
         $now = time();
         $last = (int)$this->getValue('lastBackup');
         $interval = max(3600, (int)($interval !== null ? $interval : $this->getValue('autoInterval')));
 
+        if ($external) {
+            // Cron runs start with some jitter and lastBackup is the end of the
+            // previous run. Without tolerance every second run would be skipped.
+            $interval -= intdiv($interval, 10);
+        } else {
+            // Do not let every visitor wait for a new attempt after a failure.
+            $lastAttempt = (int)$this->getValue('lastAttempt');
+            if ($lastAttempt > $last && ($now - $lastAttempt) < self::RETRY_DELAY) {
+                return null;
+            }
+        }
+
         if ($last > 0 && ($now - $last) < $interval) {
-            return false;
+            return null;
         }
 
         $lockPath = $this->workspace() . 'scheduler.lock';
         $lock = @fopen($lockPath, 'c+');
-        if (!$lock || !@flock($lock, LOCK_EX | LOCK_NB)) {
-            if ($lock) {
-                @fclose($lock);
-            }
+        if (!$lock) {
+            $this->setStatus('Error: Unable to open the lock file in the plugin workspace.');
             return false;
+        }
+        if (!@flock($lock, LOCK_EX | LOCK_NB)) {
+            @fclose($lock);
+            return null;
         }
 
         try {
+            // Another request may have finished a backup before we got the lock.
+            $this->reloadSettings();
             $last = (int)$this->getValue('lastBackup');
             if ($last > 0 && ($now - $last) < $interval) {
-                return false;
+                return null;
             }
 
-            $this->setValue('lastAttempt', $now);
+            $this->storeField('lastAttempt', $now);
             return $this->runBackup(true);
         } finally {
             @flock($lock, LOCK_UN);
@@ -250,11 +277,13 @@ class pluginGhbackup extends Plugin
 
         $lockPath = $this->workspace() . 'backup.lock';
         $lock = @fopen($lockPath, 'c+');
-        if (!$lock || !@flock($lock, LOCK_EX | LOCK_NB)) {
-            if ($lock) {
-                @fclose($lock);
-            }
+        if (!$lock) {
+            $this->setStatus('Error: Unable to open the lock file in the plugin workspace.');
             return false;
+        }
+        if (!@flock($lock, LOCK_EX | LOCK_NB)) {
+            @fclose($lock);
+            return null;
         }
 
         try {
@@ -324,6 +353,7 @@ class pluginGhbackup extends Plugin
 
             // If the tree did not change, do not create a noisy commit.
             if ($baseTreeSha !== null && !empty($tree['sha']) && $tree['sha'] === $baseTreeSha) {
+                $this->storeField('lastBackup', time());
                 $this->setStatus('Backup skipped: no file changes detected.');
                 return true;
             }
@@ -352,7 +382,7 @@ class pluginGhbackup extends Plugin
                 ]);
             }
 
-            $this->setValue('lastBackup', time());
+            $this->storeField('lastBackup', time());
             $this->setStatus('Backup successful: ' . count($files) . ' files committed as ' . substr($commit['sha'], 0, 12) . '.');
 
             return true;
@@ -576,7 +606,6 @@ class pluginGhbackup extends Plugin
         $response = curl_exec($ch);
         $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $error = curl_error($ch);
-        curl_close($ch);
 
         if ($response === false) {
             throw new Exception('cURL: ' . ($error ?: 'unknown error'));
@@ -610,7 +639,7 @@ class pluginGhbackup extends Plugin
         $token = trim((string)$this->getValue('schedulerToken'));
         if ($token === '') {
             $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
-            $this->setValue('schedulerToken', $token);
+            $this->storeField('schedulerToken', $token);
         }
         $this->ensureSchedulerSecret($token);
         $workflow = $this->buildActionsWorkflow((bool)$this->getValue('actionsEnabled'));
@@ -688,6 +717,24 @@ class pluginGhbackup extends Plugin
         return trim((string)$this->getValue('token')) !== ''
             && trim((string)$this->getValue('owner')) !== ''
             && trim((string)$this->getValue('repo')) !== '';
+    }
+
+    /**
+     * setField() writes all settings at once. A backup can take minutes, so read
+     * them again first to keep changes saved in the meantime, e.g. a new token.
+     */
+    private function storeField($field, $value)
+    {
+        $this->reloadSettings();
+        return $this->setField($field, $value);
+    }
+
+    private function reloadSettings()
+    {
+        $database = new dbJSON($this->filenameDb);
+        if (!empty($database->db)) {
+            $this->db = $database->db;
+        }
     }
 
     private function setStatus($message)

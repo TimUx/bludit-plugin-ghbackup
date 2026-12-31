@@ -10,6 +10,7 @@ Diese Befehle führt auch `.github/workflows/validate.yml` aus, dort mit PHP 7.4
 ```bash
 php -l ghbackup/plugin.php
 php tests/credentials-test.php
+BLUDIT_PATH=/pfad/zu/bludit-3.22.0 php tests/bludit-test.php
 test "$(grep -c 'class pluginGhbackup' ghbackup/plugin.php)" -eq 1
 test "$(grep -c 'private function isConfigured' ghbackup/plugin.php)" -eq 1
 test "$(grep -c 'private function buildActionsWorkflow' ghbackup/plugin.php)" -eq 1
@@ -22,8 +23,9 @@ docker run --rm -v "$PWD":/app:ro -w /app php:7.4-cli php -l ghbackup/plugin.php
 ```
 
 `tests/credentials-test.php` prüft mit Dummy-Token, dass die Zugangsdaten des Plugins nicht ins Backup
-gelangen. Weitere automatisierte Tests gibt es nicht. Andere Verhaltensänderungen deshalb in einer Bludit-Installation prüfen
-und im PR angeben, was geprüft wurde.
+gelangen. `tests/bludit-test.php` prüft Speichern, Backup und Scheduler mit den Klassen von Bludit 3.22.0
+und einer lokalen GitHub-Attrappe (`tests/fake-github.php`), ohne Netzzugriff. Das Admin-Formular ist nicht
+abgedeckt; Änderungen daran in einer Bludit-Installation prüfen und im PR angeben, was geprüft wurde.
 
 ## Regeln
 
