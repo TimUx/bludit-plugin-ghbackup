@@ -9,6 +9,7 @@ Diese Befehle führt auch `.github/workflows/validate.yml` aus, dort mit PHP 7.4
 
 ```bash
 php -l ghbackup/plugin.php
+php tests/credentials-test.php
 test "$(grep -c 'class pluginGhbackup' ghbackup/plugin.php)" -eq 1
 test "$(grep -c 'private function isConfigured' ghbackup/plugin.php)" -eq 1
 test "$(grep -c 'private function buildActionsWorkflow' ghbackup/plugin.php)" -eq 1
@@ -20,7 +21,8 @@ Ohne lokales PHP geht der Syntaxcheck über Docker:
 docker run --rm -v "$PWD":/app:ro -w /app php:7.4-cli php -l ghbackup/plugin.php
 ```
 
-Automatisierte Tests gibt es nicht. Verhaltensänderungen deshalb in einer Bludit-Installation prüfen
+`tests/credentials-test.php` prüft mit Dummy-Token, dass die Zugangsdaten des Plugins nicht ins Backup
+gelangen. Weitere automatisierte Tests gibt es nicht. Andere Verhaltensänderungen deshalb in einer Bludit-Installation prüfen
 und im PR angeben, was geprüft wurde.
 
 ## Regeln
