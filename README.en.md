@@ -115,7 +115,17 @@ curl --fail --silent --show-error \
   "https://example.com/?ghbackup_scheduler=1"
 ```
 
-The endpoint returns JSON and a suitable HTTP status code.
+The endpoint returns JSON and a suitable HTTP status code:
+
+| Status | `ok` | `backup` | Meaning |
+|---|---|---|---|
+| 200 | `true` | `true` | Backup successful |
+| 200 | `true` | `false` | Nothing to do: not due yet or a backup is already running |
+| 401 | `false` | – | Scheduler token missing or incorrect |
+| 500 | `false` | `false` | Backup failed, see `status` for details |
+| 503 | `false` | – | Scheduler disabled or GitHub configuration incomplete |
+
+Here a backup is due after 90 % of the interval, so that variations in the start time of scheduled runs do not cause every second run to be skipped.
 
 It can be used with:
 
@@ -161,6 +171,8 @@ This means:
 - exact wall-clock execution cannot be guaranteed without an external trigger.
 
 For sites with little or no traffic, GitHub Actions or another external HTTP monitor is recommended.
+
+If a backup triggered this way fails, the plugin waits one hour before the next attempt.
 
 ## Security
 

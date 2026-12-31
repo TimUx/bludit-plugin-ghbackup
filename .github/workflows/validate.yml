@@ -21,6 +21,16 @@ jobs:
         run: php -l ghbackup/plugin.php
       - name: Credentials stay out of the backup
         run: php tests/credentials-test.php
+      - uses: actions/checkout@v4
+        with:
+          repository: bludit/bludit
+          ref: c573a995a97dc80bf4eadd454f466d7a6ad2bba0 # 3.22.0
+          path: .bludit
+          persist-credentials: false
+      - name: Settings, backup and scheduler with Bludit 3.22.0
+        env:
+          BLUDIT_PATH: ${{ github.workspace }}/.bludit
+        run: php tests/bludit-test.php
       - name: Static integrity check
         run: |
           test "$(grep -c 'class pluginGhbackup' ghbackup/plugin.php)" -eq 1
