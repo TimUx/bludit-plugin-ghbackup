@@ -490,6 +490,12 @@ class pluginGhbackup extends Plugin
     {
         $path = str_replace('\\', '/', $path);
 
+        // The plugin's own database holds the GitHub and scheduler tokens in
+        // plain text and must never be part of a backup.
+        if (strpos($path, 'bl-content/databases/plugins/' . $this->directoryName() . '/') === 0) {
+            return true;
+        }
+
         $excluded = [
             '/.DS_Store',
             '/.git/',

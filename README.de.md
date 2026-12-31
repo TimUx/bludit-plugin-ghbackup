@@ -14,6 +14,7 @@ Bludit-3.x-Plugin für versionierte Backups von `bl-content`, `bl-plugins` und `
 - Der Scheduler-Token wird als GitHub-Actions-Repository-Secret `GHBACKUP_SCHEDULER_TOKEN` gespeichert und nicht im Workflow hinterlegt.
 - Lokal gelöschte Dateien werden auch aus dem Backup entfernt.
 - Cache-, Session-, Temp- und Log-Verzeichnisse werden ausgeschlossen.
+- Die eigenen Plugin-Einstellungen mit GitHub- und Scheduler-Token werden nicht gesichert.
 - Maximale Größe einer einzelnen Datei: 50 MiB.
 
 ## Installation
@@ -169,6 +170,16 @@ Bei Websites mit wenig oder keinem Traffic empfiehlt sich GitHub Actions oder ei
 - Den GitHub Personal Access Token auf das Backup-Repository beschränken.
 - Keine Tokens in das Repository committen.
 - Bei einer Offenlegung Token sofort rotieren.
+- Für die Backups ein **privates** Repository verwenden. `bl-content` enthält weiterhin andere vertrauliche Daten, etwa die Passwort-Hashes und Anmelde-Token der Benutzer (`databases/users.php`) und die Einstellungen anderer Plugins (`databases/plugins/`), zum Beispiel den Token des API-Plugins.
+
+### Token in älteren Backups
+
+Bis einschließlich Version 0.2.2 wurde die Datei `bl-content/databases/plugins/ghbackup/db.php` mitgesichert. Sie enthält den GitHub-Token im Klartext und, falls vorhanden, auch den Scheduler-Token. Wer mit einer dieser Versionen `bl-content` gesichert hat, sollte nach dem Update:
+
+1. den bisherigen GitHub-Token unter **Settings → Developer settings → Personal access tokens** löschen, einen neuen erstellen und im Plugin eintragen;
+2. prüfen, wer Zugriff auf das Backup-Repository hat oder hatte.
+
+Das nächste Backup mit unverändertem Prefix und Branch entfernt die Datei aus dem aktuellen Stand. In der Git-Historie des Backup-Repositorys bleibt sie erhalten, deshalb ist das Erneuern des Tokens nötig.
 
 ## Fehlerbehebung
 
@@ -218,6 +229,10 @@ bludit-backup/
 ```
 
 Der Prefix kann in der Plugin-Konfiguration geändert werden.
+
+## Wiederherstellung
+
+Die Einstellungen dieses Plugins (`bl-content/databases/plugins/ghbackup/`) sind nicht im Backup enthalten. Nach einer Wiederherstellung auf einem neuen Server ist **GitHub Backup** deshalb nicht aktiviert: das Plugin unter **Plugins** aktivieren und Token, Owner, Repository, Branch und Intervalle neu eintragen. Meldet Bludit beim Aktivieren, dass das Verzeichnis `bl-content/workspaces/ghbackup` schon existiert, ist das unkritisch. Inhalte, Benutzer und die Einstellungen anderer Plugins werden wie bisher gesichert.
 
 ## Kompatibilität
 

@@ -18,7 +18,7 @@ Unterstützt werden:
 - geschützter HTTP-Scheduler für externe Dienste
 - konfigurierbare Backup-Intervalle
 - Entfernung lokal gelöschter Dateien aus dem Backup
-- Ausschluss von Cache-, Session-, Temp- und Log-Dateien
+- Ausschluss von Cache-, Session-, Temp- und Log-Dateien sowie der eigenen Token
 
 ### 🇬🇧 English
 
@@ -32,7 +32,7 @@ Supported features include:
 - protected HTTP scheduler for external services
 - configurable backup intervals
 - removal of locally deleted files from the backup
-- exclusion of cache, session, temp and log files
+- exclusion of cache, session, temp and log files and of the plugin's own tokens
 
 ## Kompatibilität / Compatibility
 

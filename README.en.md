@@ -14,6 +14,7 @@ Bludit 3.x plugin for versioned backups of `bl-content`, `bl-plugins` and `bl-th
 - Stores the scheduler token as the GitHub Actions repository secret `GHBACKUP_SCHEDULER_TOKEN`, never in the workflow source.
 - Deleted local files are also removed from the backup tree.
 - Cache, session, temp and log directories are excluded.
+- The plugin's own settings, which hold the GitHub and scheduler tokens, are not backed up.
 - Maximum individual file size: 50 MiB.
 
 ## Installation
@@ -169,6 +170,16 @@ For sites with little or no traffic, GitHub Actions or another external HTTP mon
 - Restrict the GitHub Personal Access Token to the backup repository.
 - Never commit tokens to the repository.
 - Rotate a token immediately if it is exposed.
+- Use a **private** repository for the backups. `bl-content` still contains other confidential data, such as the users' password hashes and login tokens (`databases/users.php`) and the settings of other plugins (`databases/plugins/`), for example the API plugin's token.
+
+### Tokens in older backups
+
+Up to and including version 0.2.2, the file `bl-content/databases/plugins/ghbackup/db.php` was part of the backup. It contains the GitHub token in plain text and, if present, the scheduler token. If you backed up `bl-content` with one of these versions, do the following after updating:
+
+1. Delete the old GitHub token under **Settings → Developer settings → Personal access tokens**, create a new one and enter it in the plugin.
+2. Check who has or had access to the backup repository.
+
+The next backup with the same prefix and branch removes the file from the current state. It remains in the Git history of the backup repository, which is why the token has to be replaced.
 
 ## Troubleshooting
 
@@ -218,6 +229,10 @@ bludit-backup/
 ```
 
 The prefix can be changed in the plugin configuration.
+
+## Restoring
+
+The settings of this plugin (`bl-content/databases/plugins/ghbackup/`) are not part of the backup. After restoring to a new server, **GitHub Backup** is therefore not activated: activate it under **Plugins** and enter the token, owner, repository, branch and intervals again. If Bludit reports during activation that the directory `bl-content/workspaces/ghbackup` already exists, this is harmless. Content, users and the settings of other plugins are backed up as before.
 
 ## Compatibility
 
