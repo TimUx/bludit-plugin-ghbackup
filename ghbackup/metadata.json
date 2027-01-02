@@ -2,8 +2,8 @@
   "author": "TimUx",
   "email": "",
   "website": "https://github.com/TimUx/bludit-plugin-ghbackup",
-  "version": "0.2.2",
-  "releaseDate": "2026-09-28",
+  "version": "0.2.3",
+  "releaseDate": "2027-01-02",
   "license": "MIT",
   "compatible": "3.22",
   "notes": "GitHub backup for Bludit content, plugins and themes via GitHub API with visitor, HTTP and optional GitHub Actions scheduling."
