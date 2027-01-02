@@ -9,7 +9,7 @@
 class pluginGhbackup extends Plugin
 {
     private const API_VERSION = '2022-11-28';
-    private const USER_AGENT = 'Bludit-GitHub-Backup/0.2.2';
+    private const USER_AGENT = 'Bludit-GitHub-Backup/0.2.3';
     private const MAX_FILE_BYTES = 52428800; // 50 MiB
     private const RETRY_DELAY = 3600; // Seconds between failed visitor-triggered attempts
 
